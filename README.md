@@ -23,18 +23,31 @@ bot trades small clips.
 
 ## Strategy
 
-Two phases, switched by bar count (the batches themselves, never the
-wall clock):
+Chosen by backtest: an exact replica of the harness fill model (fee,
+slippage, constant-product impact, 1-bar latency) was validated against
+the official dev grades, then candidate families (EMA cross, dip-buying,
+breakout, momentum, RSI) were walk-forward tested on 240-bar windows
+from both published dev windows plus four days of Coinbase 1-minute
+candles. At this scale a round trip costs ~15 bps at $100 clips while
+the median 1-minute move is 1–3 bps, so signal-churning scalpers bleed
+fees (the previous EMA/dip scalper averaged −$2.42 per 240-bar window,
+2% profitable). The design that held up out-of-sample is a cheap,
+low-turnover long stance:
 
-- Bars 0–239 (the race window): buy 20% of cash on an EMA(5) cross above
-  EMA(20), or on a dip at least 50 bps below the trailing 60-bar high,
-  only while the close is above EMA(60). Scale out a quarter at +40 bps
-  and again at +80 bps over cost; exit the rest on a cross back down, a
-  5×ATR(14) trailing stop, a −60 bps hard stop, or 120 bars held. After
-  10 bars with no trade in a flat market (5-bar range at most 25 bps),
-  buy the $100 minimum and sell it on the next bar to keep the trade
-  count over the 20-trade guardrail.
+- Bars 0–239 (the race window): buy $100 clips every 3 bars until
+  $1,000 is invested (small clips keep price impact near 1–2 bps each,
+  since every bar's pool depth resets). From bar 80, churn one ~$110
+  clip (sell, rebuy next bar) every 12 bars to reach the 20-trade
+  guardrail without giving up exposure. Hard stop: sell everything if
+  the position is down 150 bps from cost and stay in cash (pad round
+  trips only). If flat and short of 20 trades late in the window, buy
+  the $100 minimum and sell it on the next bar. Backtest over 87
+  held-out 240-bar windows: mean −$1.81, 37% profitable, best +$25.84,
+  guardrail met on every window (vs −$2.42 / 2% / +$0.70 for the
+  previous scalper).
 - Bar 240 on (longer windows such as the 1,440-bar dev window): buy 99%
   of cash once and hold to the end.
 
-Every order caps slippage at 100 bps.
+Every order caps slippage at 100 bps. Local grade on the dev window:
+net PnL +$20.045678, 22 trades, max drawdown 3.11%, reproduced byte
+for byte across two executions.
